@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "thymisou"
+version = "0.1.0"
+description = "Markdown-first, provenance-tracked persistent memory, hooks, MCP server, and stateless LLM context offloader for AI coding agents."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+keywords = ["ai-agents", "memory", "markdown", "mcp", "claude-code", "codex", "cursor", "windsurf", "gemini-cli"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries",
+]
+
+[project.urls]
+Homepage = "https://github.com/hamzy-hams/thymisou"
+Repository = "https://github.com/hamzy-hams/thymisou"
+Issues = "https://github.com/hamzy-hams/thymisou/issues"
+
+[project.scripts]
+tymis = "memory_engine.cli:myself_main"
+thymisou = "memory_engine.cli:myself_main"
+
+[tool.setuptools]
+packages = ["memory_engine", "memory_engine.hooks"]
+
+[tool.setuptools.package-data]
+memory_engine = ["schema.sql", "_bundled/templates/*.md", "_bundled/docs/protocol/*.md", "_bundled/docs/system/*.md"]
+"memory_engine.hooks" = ["bridge.md"]
