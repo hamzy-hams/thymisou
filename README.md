@@ -1,53 +1,47 @@
-# Thymisou (`tymis`) — Cross-Agent Shared Memory Bank
+# Thymisou (`tymis`)
 
-A local memory system built on **canonical Markdown + SQLite FTS5** for **Claude Code**, **Codex CLI**, **Gemini CLI**, **Google Antigravity**, **Cursor**, **Windsurf**, and **any MCP-compatible AI agent**—running 100% locally with no background daemon, no paid vector DB or embedding API, and **zero `pip` dependencies** (pure Python 3.11+ standard library).
+One shared local memory bank for every coding agent you hop between—**Claude Code**, **Codex CLI**, **Gemini CLI**, **Antigravity**, **Cursor**, **Windsurf**, and any **MCP-compatible** or API-backed harness.
 
-*Thymisou* (Greek *θυμήσου*, "remember!") ships as the `thymisou` Python package with the short CLI command **`tymis`** (plus zero-install entrypoints `tymis.py` and legacy `myself.py`). Environment variables accept `TYMIS_*` with fallback to `MYSELF_*`.
+Built on **plain Markdown + SQLite FTS5**. Pure Python 3.11+ stdlib. No background daemon, no Docker, no vector DB, no embedding API bills.
 
-Markdown files in `facts/`, `projects/`, and `episodes/` are the single source of truth. The search index `.index/memory.sqlite3` and compact views (`views/boot.md`, `views/child.md`, `views/active_state.md`) are fully deterministic derived artifacts that can be rebuilt at any time.
-
----
-
-## Official Glossary
-
-| Official Term | Scope, Location, & Command |
-| --- | --- |
-| **Memory Bank** | Canonical long-term knowledge store (`facts/`, `projects/`, `episodes/`, `sources/`, `.index/` · `tymis memory`). |
-| **Boot Core** | Required cross-session core summary (`views/boot.md` max 8 KiB, `views/child.md` for child sessions). |
-| **Composer** | Context assembler combining memory evidence and project tool pointers (`memory_engine/composer.py` · `tymis context` → `<myself-context>`). |
-| **Session Hook** | Session-start & post-compact hook that injects Boot Core, Session Rules, and active Contextual SOPs (`session-start` → `<myself-session>`). |
-| **Prompt Gate** | Deterministic per-turn pre-retrieval hook (`prompt` / `memory_engine/hooks/gate.py` → `<myself-context>`). |
-| **Tool Guard** | Fail-closed safety gate before tool execution (`pre-tool-use` / `memory_engine/hooks/pre_tool.py`) that also tracks active SOPs. |
-| **Stop Check** | End-of-turn synchronization hook for active Router tasks (`stop`, Claude Code only when the optional Router module is installed). |
-| **Session Rules** | Always-active permanent rules (`AGENTS.md` + optional agent-specific rules in `rules/agents/<agent>.md`). |
-| **Contextual SOP** | Markdown guide with a `required` block (`<!-- required -->`…`<!-- /required -->`) opened on demand and re-injected after compact. |
-| **Frugal Orientation** | Pre-tool read guard blocking oversized doc reads (>400 lines / >24 KB; the first denial lists Markdown headings) until the file is oriented via `tymis llm search`/`ask`/`map`; afterwards each read stays capped. |
-| **Tier-1 Tools** | Global tool catalog in this bank (`rules/tools.md`, `rules/tools.local.json`, `memory_engine/tools_catalog.py` · `tymis tools`). |
-| **Tier-2 Tools** | Local tool catalog inside each project repository (`<repo>/docs/developer-tools/README.md`). |
+*Thymisou* (Greek *θυμήσου*, "remember!") installs as **`tymis`** (with zero-install entrypoints `tymis.py` and legacy `myself.py`). Env vars accept `TYMIS_*` with fallback to `MYSELF_*`.
 
 ---
 
-## Why Thymisou (`tymis`)? (Overview & Benchmark Data)
+## Why I built this
 
-### Problems Solved
-- **Cross-session & cross-tool amnesia:** Switching from Claude Code to Antigravity IDE or Codex CLI (or opening a new session in any project directory) requires zero repetition of project context, architecture, coding style, or working rules.
-- **Context token efficiency:** Stuffing every note into a single `AGENTS.md` / `CLAUDE.md` drains tokens on every turn. `tymis` injects only the **Boot Core** (`views/boot.md`, max `8 KiB`) at session start plus the memory snippets actually relevant to the current prompt.
-- **Anti-hallucination & conflict-safe concurrency:** Every memory record requires source provenance and a cryptographic digest (`SHA-256`) under a file lock (`flock`), so two concurrent agents cannot silently overwrite each other's revisions.
+If you bounce between free tiers, multiple subscriptions, or API harnesses during the day, every switch resets context. Putting everything in a single giant `CLAUDE.md` / `AGENTS.md` wastes tokens on every turn—and models still ignore polite Markdown rules when they get busy.
 
-### Performance & Efficiency (*By Data*)
-1. **Search Speed (Local benchmark over 21 test queries, Recall@5 = `100%` / `1.0`):**
-   - **1,000 documents:** median **`10.4 ms`** (p95: `12.4 ms`) — *8x faster than v2 (`84.2 ms`)*.
-   - **10,000 documents:** median **`96.7 ms`** (p95: `102.9 ms`) — *9x faster than v2 (`879.7 ms`)*.
-   - **100,000 documents:** median **`1.08 s`** (p95: `1.31 s`) — *10x faster than v2 (`10.84 s`)*.
-   - **Warm query path:** `0` Markdown re-reads and `0` SQL mutation statements when files are unchanged (incremental `scandir`/`stat` `mtime_ns` checks).
-2. **Token & Context Efficiency (Memory Protocol v3):**
-   - **Boot Core (`views/boot.md`):** Maximum **`8 KiB`** (~2,000 tokens), loaded only **once per session** (and skipped automatically on resume when the SHA-256 hash matches).
-   - **Deterministic Prompt Gate (`prompt`):** Short greetings/acknowledgments (`"ok"`, `"thanks"`, `"continue"`) and turns without strong evidence are automatically **skipped (`0 bytes`, `0 DB queries`)**. Average injected context when relevant is only **`~2.9 KB` (~750 tokens)** per turn with **`~325 ms`** median latency.
-   - **Brief & Section Reading Mode:** Cuts search stdout size by **`-33.9%`** (`84.9 KB` -> `56.1 KB` across 12 benchmark queries) while passing **`25/25` (100%)** retrieval audit cases.
-   - **Single-Process Multi-Query (`search -q`):** Cuts agent CLI invocation latency by up to **`~47%`**.
-3. **Evidence Integrity & Reliability (*Zero Silent Corruption*):**
-   - **Content-Addressable Evidence (`SHA-256`):** Byte-identical copies of local evidence are preserved under `sources/evidence/sha256/`. Cross-agent revision conflicts are saved as `disputed` proposals without corrupting active facts.
-   - **Automated Test Suite:** Includes self-contained unit and integration tests in `tests/` (covering crash recovery, atomic file replacement, conflict resolution, Tool Guard, distribution sanitization, and privacy scanning).
+`tymis` fixes four specific headaches:
+
+1. **Switch harnesses without re-explaining your setup.**
+   Start a task in Claude Code, hit a rate limit, continue in Codex CLI or Gemini CLI (or an MCP-connected API agent). Facts, project state, and decisions live in one local folder (`facts/`, `projects/`, `episodes/`) instead of trapped inside each vendor's chat history.
+2. **Stop context blowups at the tool boundary, not just in prompts.**
+   Rules in `AGENTS.md` are suggestions; agents routinely ignore them and read a 2,000-line file whole. `tymis` hooks into `PreToolUse` / `beforeShellExecution` at the tool-calling layer: oversized doc reads (>400 lines / >24 KB) are blocked before hitting context, and the agent gets a Markdown heading outline so it reads only the section it needs.
+3. **Keep a lean, bring-your-own tool catalog (`tymis tools`).**
+   Register your own scripts, helpers, or repo plugins once (global Tier-1 or per-repo Tier-2). Agents query the catalog when they need a tool instead of burning tokens grepping through multiple READMEs every session.
+4. **Offload giant logs and multi-file searches (`tymis llm`, optional).**
+   If you run a local model (Ollama, `llama.cpp`, vLLM, LM Studio) or a cheap OpenAI-compatible API (GLM, etc.), `tymis llm` digests noisy build output (`pipe`), locates exact `path:Lx-Ly` ranges (`search`), and summarizes big files (`ask`) before your expensive main agent touches them.
+
+Markdown files are the single source of truth—you can `git diff` and edit them directly. `.index/memory.sqlite3` and `views/` (`boot.md`, `child.md`, `active_state.md`) are derived artifacts you can rebuild anytime.
+
+---
+
+## Numbers from actual use
+
+1. **Search speed (21 local queries, Recall@5 = `1.0`):**
+   - **1,000 docs:** median **`10.4 ms`** (p95: `12.4 ms`) — *8x faster than v2 (`84.2 ms`)*.
+   - **10,000 docs:** median **`96.7 ms`** (p95: `102.9 ms`) — *9x faster than v2 (`879.7 ms`)*.
+   - **100,000 docs:** median **`1.08 s`** (p95: `1.31 s`) — *10x faster than v2 (`10.84 s`)*.
+   - **Warm path:** `0` Markdown re-reads and `0` SQL mutations when files haven't changed (`scandir`/`stat` `mtime_ns`).
+2. **Token overhead:**
+   - **Boot Core (`views/boot.md`):** capped at **`8 KiB`** (~2,000 tokens), injected once per session (skipped on resume when the SHA-256 matches).
+   - **Deterministic prompt gate:** greetings/acks (`"ok"`, `"thanks"`, `"continue"`) and unrelated turns inject **`0 bytes`** (`0 DB queries`). When relevant, injected context averages **`~2.9 KB` (~750 tokens)** at **`~325 ms`** median.
+   - **Brief mode:** cuts search stdout by **`-33.9%`** (`84.9 KB` → `56.1 KB` across 12 benchmark queries) while passing **`25/25`** retrieval audit cases.
+   - **Multi-query in one process (`search -q`):** cuts CLI invocation latency by up to **`~47%`**.
+3. **Concurrency & provenance:**
+   - Concurrent writes from two agents running side-by-side are guarded with `flock` and require `--expected-digest` (`SHA-256`). Conflicts are saved as `disputed` proposals instead of silently overwriting active facts.
+   - Self-contained test suite in `tests/` covering crash recovery, atomic writes, conflict handling, tool guard, dist sanitization, and privacy scanning.
 
 ---
 
@@ -215,6 +209,25 @@ tymis llm ask -p "how do these modules interact?" -f src/app.py notes.md:1-200
 tymis llm ask -m f -p "explain this diagram" -i diagram.png
 tymis llm map --spec jobs.jsonl --concurrency 4
 ```
+
+---
+
+## Glossary
+
+| Term | Scope, Location, & Command |
+| --- | --- |
+| **Memory Bank** | Canonical long-term knowledge store (`facts/`, `projects/`, `episodes/`, `sources/`, `.index/` · `tymis memory`). |
+| **Boot Core** | Required cross-session core summary (`views/boot.md` max 8 KiB, `views/child.md` for child sessions). |
+| **Composer** | Context assembler combining memory evidence and project tool pointers (`memory_engine/composer.py` · `tymis context` → `<myself-context>`). |
+| **Session Hook** | Session-start & post-compact hook that injects Boot Core, Session Rules, and active Contextual SOPs (`session-start` → `<myself-session>`). |
+| **Prompt Gate** | Deterministic per-turn pre-retrieval hook (`prompt` / `memory_engine/hooks/gate.py` → `<myself-context>`). |
+| **Tool Guard** | Fail-closed safety gate before tool execution (`pre-tool-use` / `memory_engine/hooks/pre_tool.py`) that also tracks active SOPs. |
+| **Stop Check** | End-of-turn synchronization hook for active Router tasks (`stop`, Claude Code only when the optional Router module is installed). |
+| **Session Rules** | Always-active permanent rules (`AGENTS.md` + optional agent-specific rules in `rules/agents/<agent>.md`). |
+| **Contextual SOP** | Markdown guide with a `required` block (`<!-- required -->`…`<!-- /required -->`) opened on demand and re-injected after compact. |
+| **Frugal Orientation** | Pre-tool read guard blocking oversized doc reads (>400 lines / >24 KB; the first denial lists Markdown headings) until the file is oriented via `tymis llm search`/`ask`/`map`; afterwards each read stays capped. |
+| **Tier-1 Tools** | Global tool catalog in this bank (`rules/tools.md`, `rules/tools.local.json`, `memory_engine/tools_catalog.py` · `tymis tools`). |
+| **Tier-2 Tools** | Local tool catalog inside each project repository (`<repo>/docs/developer-tools/README.md`). |
 
 ---
 
